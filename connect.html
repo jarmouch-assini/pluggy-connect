@@ -16,7 +16,7 @@ h1{font-size:21px;font-weight:800}
 .dot.ok{background:#2ECC8F}.dot.err{background:#FF6B5A}
 .item{margin-top:22px;display:none}.item.show{display:block}
 .lbl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#8FA8C2}
-.val{font-family:ui-monospace,monospace;font-size:16px;font-weight:700;background:#0E1B2A;border:1px solid #2ECC8F;border-radius:12px;padding:14px;margin-top:8px;word-break:break-all}
+.val{font-family:ui-monospace,monospace;font-size:15px;font-weight:700;background:#0E1B2A;border:1px solid #2ECC8F;border-radius:12px;padding:14px;margin-top:8px;word-break:break-all}
 button{margin-top:14px;width:100%;border:none;border-radius:12px;padding:14px;font-weight:700;font-size:15px;cursor:pointer;background:#2ECC8F;color:#06231A}
 .retry{background:#243A52;color:#fff}
 </style>
@@ -24,36 +24,41 @@ button{margin-top:14px;width:100%;border:none;border-radius:12px;padding:14px;fo
 <body>
 <div class="card">
 <h1>Conectar seu banco</h1>
-<div class="sub">Ligue o Mercado Pago. No fim, copie o itemId e cole pro Claude.</div>
+<div class="sub">Ligue o Mercado Pago. Ao conectar, o codigo e salvo automaticamente.</div>
 <div class="status"><span class="dot" id="dot"></span><span id="msg">Gerando token...</span></div>
 <div class="item" id="itemBox">
-<div class="lbl">itemId (copie e cole pro Claude)</div>
+<div class="lbl">itemId (salvo automaticamente)</div>
 <div class="val" id="itemId">-</div>
 <button onclick="cp()">Copiar itemId</button>
 </div>
 <button class="retry" id="retry" style="display:none" onclick="run()">Tentar de novo</button>
 </div>
 <script>
-var FUNC="https://imlyadazvnzlcyakgpug.supabase.co/functions/v1/pluggy-connect?token=1";
+var BASE="https://imlyadazvnzlcyakgpug.supabase.co/functions/v1/pluggy-connect";
 function ss(t,c){document.getElementById('msg').textContent=t;document.getElementById('dot').className='dot'+(c?' '+c:'');document.getElementById('retry').style.display=(c==='err')?'block':'none'}
-function cp(){navigator.clipboard.writeText(document.getElementById('itemId').textContent).then(function(){ss('itemId copiado! Cole pro Claude.','ok')})}
+function cp(){navigator.clipboard.writeText(document.getElementById('itemId').textContent).then(function(){ss('itemId copiado!','ok')})}
+function onOk(data){
+  var id=(data&&data.item&&data.item.id)||(data&&data.itemId)||(data&&data.id)||'';
+  document.getElementById('itemId').textContent=id||JSON.stringify(data);
+  document.getElementById('itemBox').classList.add('show');
+  ss('Conectado! Salvando no banco...','ok');
+  fetch(BASE+'?save='+encodeURIComponent(id))
+    .then(function(r){return r.json()})
+    .then(function(s){ss('Conectado e salvo! Pode voltar pro Claude.','ok')})
+    .catch(function(){ss('Conectado! Copie o itemId acima e cole pro Claude.','ok')});
+}
 async function run(){
   try{
     ss('Gerando token...','');
-    var r=await fetch(FUNC);
+    var r=await fetch(BASE+'?token=1');
     var d=await r.json();
     if(d.error){ss('Erro ao gerar token: '+d.error,'err');return}
-    if(typeof PluggyConnect==='undefined'){ss('O script do Pluggy nao carregou. Recarregue a pagina.','err');return}
+    if(typeof PluggyConnect==='undefined'){ss('O script do Pluggy nao carregou. Recarregue.','err');return}
     ss('Abrindo Pluggy...','');
     var pc=new PluggyConnect({
       connectToken:d.accessToken,
       includeSandbox:true,
-      onSuccess:function(data){
-        var id=(data&&data.item&&data.item.id)?data.item.id:'(sem id)';
-        document.getElementById('itemId').textContent=id;
-        document.getElementById('itemBox').classList.add('show');
-        ss('Conectado! Copie o itemId abaixo.','ok')
-      },
+      onSuccess:onOk,
       onError:function(e){ss('Erro: '+((e&&e.message)||'falhou'),'err')}
     });
     pc.init()
