@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conectar banco</title>
+<script src="https://cdn.pluggy.ai/pluggy-connect/latest/pluggy-connect.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:#0E1B2A;color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;line-height:1.5}
+.card{background:#16263A;border:1px solid #243A52;border-radius:20px;max-width:460px;width:100%;padding:30px}
+h1{font-size:21px;font-weight:800}
+.sub{color:#8FA8C2;font-size:14px;margin-top:6px}
+.status{margin-top:22px;padding:14px 16px;border-radius:12px;background:#0E1B2A;border:1px solid #243A52;font-size:14px;display:flex;gap:10px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;background:#E0A93B;flex-shrink:0}
+.dot.ok{background:#2ECC8F}.dot.err{background:#FF6B5A}
+.item{margin-top:22px;display:none}.item.show{display:block}
+.lbl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#8FA8C2}
+.val{font-family:ui-monospace,monospace;font-size:16px;font-weight:700;background:#0E1B2A;border:1px solid #2ECC8F;border-radius:12px;padding:14px;margin-top:8px;word-break:break-all}
+button{margin-top:14px;width:100%;border:none;border-radius:12px;padding:14px;font-weight:700;font-size:15px;cursor:pointer;background:#2ECC8F;color:#06231A}
+.retry{background:#243A52;color:#fff}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>Conectar seu banco</h1>
+<div class="sub">Ligue o Mercado Pago. No fim, copie o itemId e cole pro Claude.</div>
+<div class="status"><span class="dot" id="dot"></span><span id="msg">Gerando token...</span></div>
+<div class="item" id="itemBox">
+<div class="lbl">itemId (copie e cole pro Claude)</div>
+<div class="val" id="itemId">-</div>
+<button onclick="cp()">Copiar itemId</button>
+</div>
+<button class="retry" id="retry" style="display:none" onclick="run()">Tentar de novo</button>
+</div>
+<script>
+var FUNC="https://imlyadazvnzlcyakgpug.supabase.co/functions/v1/pluggy-connect?token=1";
+function ss(t,c){document.getElementById('msg').textContent=t;document.getElementById('dot').className='dot'+(c?' '+c:'');document.getElementById('retry').style.display=(c==='err')?'block':'none'}
+function cp(){navigator.clipboard.writeText(document.getElementById('itemId').textContent).then(function(){ss('itemId copiado! Cole pro Claude.','ok')})}
+async function run(){
+  try{
+    ss('Gerando token...','');
+    var r=await fetch(FUNC);
+    var d=await r.json();
+    if(d.error){ss('Erro ao gerar token: '+d.error,'err');return}
+    if(typeof PluggyConnect==='undefined'){ss('O script do Pluggy nao carregou. Recarregue a pagina.','err');return}
+    ss('Abrindo Pluggy...','');
+    var pc=new PluggyConnect({
+      connectToken:d.accessToken,
+      includeSandbox:true,
+      onSuccess:function(data){
+        var id=(data&&data.item&&data.item.id)?data.item.id:'(sem id)';
+        document.getElementById('itemId').textContent=id;
+        document.getElementById('itemBox').classList.add('show');
+        ss('Conectado! Copie o itemId abaixo.','ok')
+      },
+      onError:function(e){ss('Erro: '+((e&&e.message)||'falhou'),'err')}
+    });
+    pc.init()
+  }catch(e){ss('Falhou: '+e,'err')}
+}
+run();
+</script>
+</body>
+</html>
